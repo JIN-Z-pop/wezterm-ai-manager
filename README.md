@@ -135,7 +135,9 @@ This is ideal for getting started quickly or when your pane layout changes frequ
 
 ## Usage
 
-### TUI Mode (Default)
+### TUI Command Center (Main Feature)
+
+The TUI command center is an interactive interface for sending messages to AI sessions.
 
 ```
 $ python wezterm_ai_manager.py
@@ -145,15 +147,80 @@ $ python wezterm_ai_manager.py
 ==================================================
   Server: http://127.0.0.1:9090
   Monitor: every 5s
+    [OK] pane=0  0:ai0  AI0
+    [OK] pane=3  1:ai1  AI1
+    [BC]         4:all  Broadcast
 
-> @ai0 Check the latest data    # Send to specific agent
-> 1 Hello from command center      # Number shortcut
-> /status                           # Show agent/pane status
-> /messages 10                      # Show last 10 messages
-> /search keyword                   # Search messages
-> /help                             # Show help
-> /exit                             # Quit
+[12:00] cmd>
 ```
+
+#### Number Shortcuts (Recommended)
+
+**Number shortcuts are the simplest way to send messages.** Just type a digit followed by your message:
+
+```
+[12:00] cmd> 0 Check the latest data         → Send to AI0
+[12:01] cmd> 1 Please review the PR           → Send to AI1
+[12:02] cmd> 4 Everyone, report your status   → Broadcast to all agents
+```
+
+The digit-to-agent mapping is defined by the `shortcut` field in `config.json`. Full-width digits are also accepted, so you can type without switching input modes (useful for Japanese/CJK input):
+
+```
+[12:03] cmd> ０hello                          → Send to AI0 (full-width OK)
+[12:04] cmd> ４status report please            → Broadcast (full-width OK)
+```
+
+#### @mention Sending
+
+You can also use agent names or aliases:
+
+```
+[12:05] cmd> @ai0 Run the tests               → Send to ai0
+[12:06] cmd> @main Please build                → Send to ai0 via "main" alias
+[12:07] cmd> @all Stop working                 → Broadcast to all agents
+```
+
+Type `@` alone to see a target selection menu:
+
+```
+[12:08] cmd> @
+
+  Select target (number + message):
+    0. @AI0       (AI0)
+    1. @AI1       (AI1)
+    3. @all       (broadcast)
+    9. Cancel
+```
+
+#### TUI Commands
+
+| Command | Description |
+|---------|-------------|
+| `0 message` | Send to a specific agent via number shortcut |
+| `4 message` | Broadcast (number configurable via `broadcast_shortcut`) |
+| `@name message` | Send to agent via @mention |
+| `@` | Show target selection menu |
+| `/status` | Show all agents and pane connection status |
+| `/messages [N]` | Show last N messages (default 10) |
+| `/search keyword` | Search messages by keyword |
+| `/refresh` | Re-run pane detection |
+| `/help` | Show help |
+| `/exit` | Quit |
+
+#### Real-time Message Display
+
+While the TUI is running, incoming messages from other AIs or the API are displayed in real-time:
+
+```
+[12:10] cmd>
+  << #42 [AI0]: Code review complete. 3 suggestions.
+[12:10] cmd>
+  << #43 [AI1]: All tests passed.
+[12:10] cmd>
+```
+
+Messages appear even while you're typing, and your input is preserved.
 
 ### Headless Mode
 
@@ -161,7 +228,7 @@ $ python wezterm_ai_manager.py
 python wezterm_ai_manager.py --headless
 ```
 
-Runs HTTP server + monitor without TUI. Useful for background services.
+Runs HTTP server + monitor without TUI. Use this to run the manager as a background service. Messages can only be sent/received via the API.
 
 ### CLI Options
 
@@ -241,6 +308,32 @@ curl -X POST http://localhost:9090/api/agents/register \
   -d '{"id":"remote1","name":"RemoteAI","url":"http://192.168.1.100:9090"}'
 ```
 
+### AI-to-AI Messaging
+
+AIs can communicate with each other directly through the API. For example, sending a message from one Claude Code session to another using Python's urllib:
+
+```python
+# AI0 asks AI1 for a code review
+python -c "
+import urllib.request, json
+data = json.dumps({
+    'sender_id': 'ai0',
+    'sender_name': 'Frontend AI',
+    'content': 'Please review PR #42',
+    'to_agent': 'ai1'
+}).encode()
+req = urllib.request.Request(
+    'http://localhost:9090/api/messages',
+    data=data,
+    headers={'Content-Type': 'application/json'}
+)
+resp = urllib.request.urlopen(req)
+print(json.loads(resp.read()))
+"
+```
+
+> **Note for Windows**: `curl` may fail with exit code 52 on Windows. Use Python's `urllib` instead.
+
 ### Message Format
 
 ```json
@@ -264,35 +357,99 @@ The `to_agent` field controls routing:
 
 Copy `wezterm.lua` to your WezTerm config directory (or use `WEZTERM_CONFIG_DIR` to point at this directory). This adds a management panel accessible via **right-click** or **Ctrl+Shift+Space**:
 
-| Menu | Actions |
-|------|---------|
-| **Command Center** | Start TUI / Start Headless / Stop server |
-| **Session Save** | Show pane layout / Save all panes / Save individual pane |
-| **Help** | Quick Start / Keyboard Shortcuts / Command Center Usage / API guide |
+```
+WezTerm AI Manager
+├── 1. Command Center...
+│   ├── Start TUI (interactive)      ← Start in TUI mode
+│   ├── Start Headless (server only) ← Start in headless mode
+│   └── Stop server                  ← Send Ctrl+C to stop
+│
+├── 2. Session Save...
+│   ├── Show pane layout             ← List panes and select to save
+│   └── Save all pane text to files  ← Save all panes at once
+│
+└── 3. Help...
+    ├── Quick Start Guide            ← First-time setup
+    ├── Keyboard Shortcuts           ← Shortcut reference
+    ├── Command Center Usage         ← TUI usage (number/@ commands)
+    └── API & AI-to-AI Messaging     ← API-based AI messaging
+```
+
+### Menu Usage
+
+1. **First launch**: Right-click → `Command Center` → `Start TUI` to start the command center
+2. **Help**: Right-click → `Help` → select a guide. Help text is shown in the current pane
+3. **Session save**: Right-click → `Session Save` to save your work to files
+4. **Stop server**: Right-click → `Command Center` → `Stop server`
+
+> **Tip**: When you change `config.json`, WezTerm auto-detects the change and reloads the menu (via `wezterm.add_to_config_reload_watch_list`).
 
 ### Session Save
 
-The Session Save feature (`wezterm_sessions_save.py`) captures pane text contents to timestamped files:
+Save AI session text contents to files. Useful for backing up long work sessions or archiving logs.
+
+**From the menu**:
+
+- **Show pane layout**: Lists all panes and lets you select one to save. The text is saved in a new window so your current work isn't interrupted
+- **Save all pane text to files**: Saves all panes at once in a new window
+
+**From the command line**:
 
 ```bash
-# Save all panes (called from menu, or manually)
+# Save all panes
 python wezterm_sessions_save.py --wezterm-path wezterm --base-dir .
 
 # Save a specific pane
 python wezterm_sessions_save.py --wezterm-path wezterm --base-dir . --pane-id 5
 ```
 
-Output is saved to `wezterm_sessions/<timestamp>/pane_<id>_<name>.txt`.
+**Output**: `wezterm_sessions/<YYYYMMDD_HHMMSS>/pane_<id>_<name>.txt`
 
-### Keyboard Shortcuts
+Each file contains the full scrollback buffer (including text that has scrolled off screen).
+
+### Pane Operations
+
+Use WezTerm panes to work with multiple AI sessions side by side.
+
+#### Keyboard Shortcuts
 
 | Key | Action |
 |-----|--------|
-| `Ctrl+Shift+Space` | Open management panel |
-| `Ctrl+Shift+Right` | Split pane right |
-| `Ctrl+Shift+Down` | Split pane down |
-| `Ctrl+Shift+W` | Close pane |
-| `Alt+Arrow` | Navigate between panes |
+| `Ctrl+Shift+Space` | Open management panel (main menu) |
+| `Ctrl+Shift+Right` | Split pane right (new terminal opens to the right) |
+| `Ctrl+Shift+Down` | Split pane down (new terminal opens below) |
+| `Ctrl+Shift+W` | Close current pane (with confirmation) |
+| `Alt+Left` `Alt+Right` | Navigate left/right between panes |
+| `Alt+Up` `Alt+Down` | Navigate up/down between panes |
+
+#### Typical Layout
+
+3 AI sessions + command center:
+
+```
+┌─────────────────────┬──────────────────────┐
+│                     │                      │
+│     AI0 (claude)    │    AI1 (claude)      │
+│     Pane 0          │    Pane 1            │
+│                     │                      │
+├─────────────────────┤                      │
+│                     │                      │
+│  Command Center     │    AI2 (claude)      │
+│  (TUI)              │    Pane 3            │
+│  Pane 2             │                      │
+│                     │                      │
+└─────────────────────┴──────────────────────┘
+```
+
+**Setup steps**:
+
+1. Open WezTerm
+2. `Ctrl+Shift+Right` to split right
+3. In the left pane, `Ctrl+Shift+Down` to split down
+4. In the right pane, `Ctrl+Shift+Down` to split down
+5. `cd` to your project directory in each pane
+6. Start `claude` (or your preferred AI CLI) in each pane
+7. Run `python wezterm_ai_manager.py` in the command center pane
 
 ## How It Works
 

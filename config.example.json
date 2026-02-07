@@ -14,7 +14,7 @@
             "shortcut": "0",
             "cwd_patterns": ["my-project/$"],
             "cwd_exclude": [],
-            "title_patterns": []
+            "title_patterns": ["claude"]
         },
         {
             "id": "ai1",
@@ -23,7 +23,7 @@
             "shortcut": "1",
             "cwd_patterns": ["sub-project/"],
             "cwd_exclude": [],
-            "title_patterns": []
+            "title_patterns": ["claude"]
         }
     ],
 
