@@ -135,7 +135,9 @@ python wezterm_ai_manager.py --init-config
 
 ## 使い方
 
-### TUIモード（デフォルト）
+### TUIコマンドセンター（メイン機能）
+
+TUIコマンドセンターは、人間がAIセッションにメッセージを送るための対話インターフェースです。
 
 ```
 $ python wezterm_ai_manager.py
@@ -145,15 +147,80 @@ $ python wezterm_ai_manager.py
 ==================================================
   Server: http://127.0.0.1:9090
   Monitor: every 5s
+    [OK] pane=0  0:ai0  AI0
+    [OK] pane=3  1:ai1  AI1
+    [BC]         4:all  Broadcast
 
-> @ai0 最新データを確認して        # 特定エージェントに送信
-> 1 コマンドセンターからこんにちは   # 数字ショートカット
-> /status                            # エージェント/ペイン状態表示
-> /messages 10                       # 最新10件のメッセージ表示
-> /search キーワード                 # メッセージ検索
-> /help                              # ヘルプ表示
-> /exit                              # 終了
+[12:00] cmd>
 ```
+
+#### 数字ショートカットでメッセージ送信（推奨）
+
+**AIへの送信は数字ショートカットが最も簡単です。** 先頭に数字を書くだけで、対応するエージェントにメッセージが送信されます:
+
+```
+[12:00] cmd> 0 最新データを確認して          → AI0 に送信
+[12:01] cmd> 1 PRのレビューをお願いします     → AI1 に送信
+[12:02] cmd> 4 全員、ステータスを報告して     → 全エージェントにブロードキャスト
+```
+
+数字とエージェントの対応は、`config.json` の `shortcut` フィールドで定義します。全角数字（`０`〜`９`）も自動変換されるので、日本語入力モードのまま操作できます:
+
+```
+[12:03] cmd> ０こんにちは                     → AI0 に送信（全角でもOK）
+[12:04] cmd> ４全員進捗教えて                  → ブロードキャスト（全角でもOK）
+```
+
+#### @メンションでメッセージ送信
+
+エージェント名やエイリアスを使った送信も可能です:
+
+```
+[12:05] cmd> @ai0 テストを実行して            → ai0 に送信
+[12:06] cmd> @main ビルドしてください          → "main" エイリアスで ai0 に送信
+[12:07] cmd> @all 作業を中断してください       → 全エージェントに送信
+```
+
+`@` だけ入力するとメニューが表示され、送信先を選択できます:
+
+```
+[12:08] cmd> @
+
+  Select target (number + message):
+    0. @AI0       (AI0)
+    1. @AI1       (AI1)
+    3. @all       (broadcast)
+    9. Cancel
+```
+
+#### TUIコマンド一覧
+
+| コマンド | 説明 |
+|---------|------|
+| `0 メッセージ` | 数字ショートカットで特定エージェントに送信 |
+| `4 メッセージ` | ブロードキャスト（番号は `broadcast_shortcut` で変更可能） |
+| `@名前 メッセージ` | @メンションでエージェントに送信 |
+| `@` | 送信先選択メニューを表示 |
+| `/status` | 全エージェントとペインの接続状態を表示 |
+| `/messages [N]` | 直近N件のメッセージを表示（デフォルト10件） |
+| `/search キーワード` | メッセージをキーワード検索 |
+| `/refresh` | ペイン検出を再実行 |
+| `/help` | ヘルプを表示 |
+| `/exit` | 終了 |
+
+#### リアルタイム受信表示
+
+TUI起動中、他のAIやAPIからのメッセージはリアルタイムでコマンドラインに表示されます:
+
+```
+[12:10] cmd>
+  << #42 [AI0]: コードレビュー完了。3件の修正提案があります。
+[12:10] cmd>
+  << #43 [AI1]: テスト全件パスしました。
+[12:10] cmd>
+```
+
+入力中でもメッセージは割り込み表示され、入力内容は保持されます。
 
 ### ヘッドレスモード
 
@@ -161,7 +228,7 @@ $ python wezterm_ai_manager.py
 python wezterm_ai_manager.py --headless
 ```
 
-TUIなしでHTTPサーバー + モニターを実行。バックグラウンドサービスに最適。
+TUIなしでHTTPサーバー + モニターを実行。バックグラウンドサービスとして常駐させたい場合に使用します。API経由でのみメッセージを送受信します。
 
 ### CLIオプション
 
@@ -172,6 +239,106 @@ TUIなしでHTTPサーバー + モニターを実行。バックグラウンド�
 | `--headless` | TUIなしで実行 |
 | `--no-monitor` | WezTerm注入モニターを無効化 |
 | `--init-config` | デフォルト `config.json` を生成して終了 |
+
+## WezTermメニュー統合
+
+`wezterm.lua` をWezTerm設定ディレクトリにコピー（または `WEZTERM_CONFIG_DIR` でこのディレクトリを指定）すると、WezTermに管理パネルが追加されます。
+
+**起動方法**: **右クリック**または**Ctrl+Shift+Space**
+
+```
+WezTerm AI Manager
+├── 1. Command Center...
+│   ├── Start TUI (interactive)      ← TUIモードで起動
+│   ├── Start Headless (server only) ← ヘッドレスモードで起動
+│   └── Stop server                  ← Ctrl+C を送信して停止
+│
+├── 2. Session Save...
+│   ├── Show pane layout             ← ペイン一覧を表示し、選択して保存
+│   └── Save all pane text to files  ← 全ペインを一括保存
+│
+└── 3. Help...
+    ├── Quick Start Guide            ← 初回セットアップ手順
+    ├── Keyboard Shortcuts           ← ショートカット一覧
+    ├── Command Center Usage         ← TUIの使い方（数字/＠コマンド）
+    └── API & AI-to-AI Messaging     ← API経由のAI間メッセージ送信
+```
+
+### メニューの使い方
+
+1. **初回起動**: 右クリック → `Command Center` → `Start TUI` でコマンドセンターを起動
+2. **ヘルプ確認**: 右クリック → `Help` → 各ガイドを選択。ヘルプテキストが現在のペインに表示されます
+3. **セッション保存**: 右クリック → `Session Save` で作業内容をファイルに保存
+4. **サーバー停止**: 右クリック → `Command Center` → `Stop server`
+
+> **ヒント**: `config.json` を変更すると、WezTermが自動検知してメニューを再読み込みします（`wezterm.add_to_config_reload_watch_list` による監視）。
+
+### セッション保存
+
+AIセッションのテキスト内容をファイルとして保存する機能です。長時間の作業ログを記録したり、セッション終了前にバックアップを取るのに便利です。
+
+**メニューからの操作**:
+
+- **Show pane layout**: 現在の全ペインが一覧表示され、保存したいペインを選択できます。選択すると新しいウィンドウでそのペインのテキストが保存されます
+- **Save all pane text to files**: 全ペインを一括で保存。新しいウィンドウで実行されるため、現在の作業を中断しません
+
+**コマンドラインからの操作**:
+
+```bash
+# 全ペインを保存
+python wezterm_sessions_save.py --wezterm-path wezterm --base-dir .
+
+# 特定ペインのみ保存
+python wezterm_sessions_save.py --wezterm-path wezterm --base-dir . --pane-id 5
+```
+
+**出力先**: `wezterm_sessions/<YYYYMMDD_HHMMSS>/pane_<id>_<name>.txt`
+
+各ファイルにはペインのスクロールバッファ全体（表示されていない過去のテキストも含む）が保存されます。
+
+### ペイン操作
+
+WezTermのペインを使って複数のAIセッションを並べて作業します。
+
+#### キーボードショートカット
+
+| キー | アクション |
+|------|-----------|
+| `Ctrl+Shift+Space` | 管理パネルを開く（メインメニュー） |
+| `Ctrl+Shift+→` | ペインを右に分割（新しいターミナルが右に開く） |
+| `Ctrl+Shift+↓` | ペインを下に分割（新しいターミナルが下に開く） |
+| `Ctrl+Shift+W` | 現在のペインを閉じる（確認ダイアログあり） |
+| `Alt+←` `Alt+→` | 左右のペインに移動 |
+| `Alt+↑` `Alt+↓` | 上下のペインに移動 |
+
+#### 典型的なレイアウト例
+
+3つのAIセッション + コマンドセンターの構成:
+
+```
+┌─────────────────────┬──────────────────────┐
+│                     │                      │
+│     AI0 (claude)    │    AI1 (claude)      │
+│     Pane 0          │    Pane 1            │
+│                     │                      │
+├─────────────────────┤                      │
+│                     │                      │
+│  Command Center     │    AI2 (claude)      │
+│  (TUI)              │    Pane 3            │
+│  Pane 2             │                      │
+│                     │                      │
+└─────────────────────┴──────────────────────┘
+```
+
+**セットアップ手順**:
+
+1. WezTermを起動
+2. `Ctrl+Shift+→` で右にペインを分割
+3. 左ペインで `Ctrl+Shift+↓` で下にペインを分割
+4. 右ペインで `Ctrl+Shift+↓` で下にペインを分割
+5. 各ペインで `cd` してプロジェクトディレクトリに移動
+6. 各ペインで `claude`（またはお好みのAI CLI）を起動
+7. コマンドセンター用ペインで `python wezterm_ai_manager.py` を実行
 
 ## HTTP API
 
@@ -241,6 +408,32 @@ curl -X POST http://localhost:9090/api/agents/register \
   -d '{"id":"remote1","name":"RemoteAI","url":"http://192.168.1.100:9090"}'
 ```
 
+### AI間メッセージング（AIからAPIを呼ぶ）
+
+AI同士がAPIを通じて直接会話できます。例えば、Claude Codeセッション内からPythonのurllibで別のAIにメッセージを送信:
+
+```python
+# AI0 から AI1 にコードレビューを依頼
+python -c "
+import urllib.request, json
+data = json.dumps({
+    'sender_id': 'ai0',
+    'sender_name': 'Frontend AI',
+    'content': 'PR #42のレビューをお願いします',
+    'to_agent': 'ai1'
+}).encode()
+req = urllib.request.Request(
+    'http://localhost:9090/api/messages',
+    data=data,
+    headers={'Content-Type': 'application/json'}
+)
+resp = urllib.request.urlopen(req)
+print(json.loads(resp.read()))
+"
+```
+
+> **Windows環境での注意**: Windows上の `curl` はexit code 52で失敗する場合があります。Python の `urllib` を使用してください。
+
 ### メッセージフォーマット
 
 ```json
@@ -259,40 +452,6 @@ curl -X POST http://localhost:9090/api/agents/register \
 `to_agent` フィールドがルーティングを制御:
 - 特定のエージェントID（例: `"ai0"`）- そのエージェントのペインにのみ配信
 - `"all"` - 全エージェントにブロードキャスト
-
-## WezTermメニュー統合
-
-`wezterm.lua` をWezTerm設定ディレクトリにコピー（または `WEZTERM_CONFIG_DIR` でこのディレクトリを指定）。**右クリック**または**Ctrl+Shift+Space**で管理パネルにアクセスできます:
-
-| メニュー | アクション |
-|---------|-----------|
-| **Command Center** | TUI起動 / ヘッドレス起動 / サーバー停止 |
-| **Session Save** | ペインレイアウト表示 / 全ペイン保存 / 個別ペイン保存 |
-| **Help** | クイックスタート / キーボードショートカット / コマンドセンター使い方 / APIガイド |
-
-### セッション保存
-
-セッション保存機能（`wezterm_sessions_save.py`）はペインのテキスト内容をタイムスタンプ付きファイルに保存:
-
-```bash
-# 全ペインを保存（メニューから、または手動）
-python wezterm_sessions_save.py --wezterm-path wezterm --base-dir .
-
-# 特定ペインを保存
-python wezterm_sessions_save.py --wezterm-path wezterm --base-dir . --pane-id 5
-```
-
-出力先: `wezterm_sessions/<timestamp>/pane_<id>_<name>.txt`
-
-### キーボードショートカット
-
-| キー | アクション |
-|------|-----------|
-| `Ctrl+Shift+Space` | 管理パネルを開く |
-| `Ctrl+Shift+Right` | ペインを右に分割 |
-| `Ctrl+Shift+Down` | ペインを下に分割 |
-| `Ctrl+Shift+W` | ペインを閉じる |
-| `Alt+矢印` | ペイン間を移動 |
 
 ## 仕組み
 
@@ -362,10 +521,10 @@ WEZTERM_CONFIG_DIR=/path/to/wezterm-ai-manager wezterm start
 wezterm --config-file /path/to/wezterm-ai-manager/wezterm.lua start
 ```
 
-特定のWezTermインスタンスにCLIを接続（複数インスタンス実行時に便利）:
+特定のWezTermインスタンスにCLIを接続（複数インスタンス実行時に便利、Linux/macOSのみ）:
 
 ```bash
-# ソケットを見つける (Linux/macOS)
+# ソケットを見つける
 ls ~/.local/share/wezterm/gui-sock-*
 
 # 使用する
