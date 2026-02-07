@@ -1,5 +1,7 @@
 # WezTerm AI Manager
 
+**English** | [日本語](README_ja.md)
+
 A standalone tool for managing multiple Claude Code (or any AI) sessions through [WezTerm](https://wezfurlong.org/wezterm/) terminal. Send @mention-routed messages that automatically get injected into the correct AI session pane.
 
 ## Security Notice
