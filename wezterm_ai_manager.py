@@ -82,6 +82,7 @@ DEFAULT_CONFIG = {
     "sender_name": "CommandCenter",
     "sender_id": "cmd_center",
     "protected_senders": [],
+    "cors_origin": "",
 }
 
 
@@ -814,7 +815,7 @@ class ChatHandler(http.server.BaseHTTPRequestHandler):
         return dict(urllib.parse.parse_qsl(body))
 
     def _json_response(self, data: dict, status: int = 200) -> None:
-        body = json.dumps(data, ensure_ascii=True, default=str).encode("ascii")
+        body = json.dumps(data, ensure_ascii=False, default=str).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -850,7 +851,7 @@ def start_http_server(db: Database, config: dict,
     ChatHandler.config = config
     ChatHandler.bridge = bridge
     ChatHandler.registry = registry
-    host = config.get("host", "0.0.0.0")
+    host = config.get("host", "127.0.0.1")
     port = config.get("port", 9090)
     server = ThreadedHTTPServer((host, port), ChatHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -1503,7 +1504,7 @@ class CommandCenter:
         return agent_id
 
     def _print_banner(self) -> None:
-        host = self.config.get("host", "0.0.0.0")
+        host = self.config.get("host", "127.0.0.1")
         port = self.config.get("port", 9090)
         interval = self.config.get("monitor_interval", 5)
         mode = self.registry.mode if self.registry else "config"
@@ -1709,7 +1710,7 @@ def main() -> None:
 
         # Start HTTP server
         server = start_http_server(db, config, bridge=bridge, registry=registry)
-        host = config.get("host", "0.0.0.0")
+        host = config.get("host", "127.0.0.1")
         port = config.get("port", 9090)
 
         # Start monitor
