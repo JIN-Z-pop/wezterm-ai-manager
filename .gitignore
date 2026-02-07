@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.db-wal
+*.db-shm
+*.pid
+.env
+.venv/
+*.egg-info/
+dist/
+build/
+config.json
+_test_result.txt
+wezterm_sessions/
+*.bak
