@@ -546,6 +546,10 @@ For remote AI sessions (e.g. via Tailscale):
 2. Remote PCs access the hub via its VPN address
 3. Register remote agents via `/api/agents/register`
 
+## Disclaimer
+
+This tool is provided for research and educational purposes only. The authors make no warranties regarding accuracy, completeness, or fitness for any particular purpose, and accept no liability for any loss or damage arising from its use. Use of this tool is entirely at your own risk.
+
 ## License
 
 MIT
